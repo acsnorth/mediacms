@@ -4,6 +4,8 @@ import { publishedOnDate, exportStore, getRequest, postRequest, deleteRequest, c
 
 import { config as mediacmsConfig } from '../settings/config.js';
 
+console.log(" Patched PlaylistPageStore.js is LOADED");
+
 const PlaylistPageStoreData = {};
 
 class PlaylistPageStore extends EventEmitter {
@@ -72,6 +74,33 @@ class PlaylistPageStore extends EventEmitter {
 
   get(type) {
     switch (type) {
+
+      case 'shared_readers': {
+        const data = PlaylistPageStoreData[this.id].data || {};
+        let readers = data.shared_readers || [];
+        if (!Array.isArray(readers)) return [];
+        // handle either ["alice", "bob"] or [{username: "alice"}, ...]
+        if (readers.length && typeof readers[0] === 'object') {
+          readers = readers
+            .map(u => u && (u.username || u.name || u.toString()))
+            .filter(Boolean);
+        }
+        return readers;
+      }
+
+      case 'shared_editors': {
+        const data = PlaylistPageStoreData[this.id].data || {};
+        let editors = data.shared_editors || [];
+        if (!Array.isArray(editors)) return [];
+        if (editors.length && typeof editors[0] === 'object') {
+          editors = editors
+            .map(u => u && (u.username || u.name || u.toString()))
+            .filter(Boolean);
+        }
+        return editors;
+      }
+
+
       case 'playlistId':
         return PlaylistPageStoreData[this.id].playlistId || null;
         break;
@@ -147,6 +176,15 @@ class PlaylistPageStore extends EventEmitter {
     if (response && response.data) {
       PlaylistPageStoreData[this.id].data.title = response.data.title;
       PlaylistPageStoreData[this.id].data.description = response.data.description;
+
+      // Keep sharing info in sync with backend
+      if (Array.isArray(response.data.shared_readers)) {
+        PlaylistPageStoreData[this.id].data.shared_readers = response.data.shared_readers;
+      }
+      if (Array.isArray(response.data.shared_editors)) { 
+        PlaylistPageStoreData[this.id].data.shared_editors = response.data.shared_editors;
+      }
+
       this.emit('playlist_update_completed', response.data);
     }
   }
@@ -182,13 +220,28 @@ class PlaylistPageStore extends EventEmitter {
         this.data.savedPlaylist = !this.data.savedPlaylist;
         this.emit('saved-updated');
         break;
-      case 'UPDATE_PLAYLIST':
+        
+      case 'UPDATE_PLAYLIST': {
+        // Build payload including optional sharing arrays
+        const payload = {
+          title: action.playlist_data.title,
+          description: action.playlist_data.description,
+        };
+
+        if (Array.isArray(action.playlist_data.shared_readers)) {
+          payload.shared_readers = action.playlist_data.shared_readers;
+        }
+        if (Array.isArray(action.playlist_data.shared_editors)) {
+          payload.shared_editors = action.playlist_data.shared_editors;
+        }
+
         postRequest(
           this.playlistAPIUrl,
           {
             title: action.playlist_data.title,
             description: action.playlist_data.description,
           },
+            payload,
           {
             headers: {
               'X-CSRFToken': csrfToken(),
@@ -199,6 +252,7 @@ class PlaylistPageStore extends EventEmitter {
           this.onPlaylistUpdateFailed
         );
         break;
+      }
       case 'REMOVE_PLAYLIST':
         deleteRequest(
           this.playlistAPIUrl,
@@ -234,3 +288,4 @@ class PlaylistPageStore extends EventEmitter {
 }
 
 export default exportStore(new PlaylistPageStore(), 'actions_handler');
+

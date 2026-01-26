@@ -1,4 +1,5 @@
 /* Wait until at least N nav-menu elements exist */
+/* change */
 const waitForNavMenus = async (count = 1) => {
   while (document.querySelectorAll('.nav-menu').length < count) {
     await new Promise(resolve => requestAnimationFrame(resolve));

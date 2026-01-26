@@ -17,7 +17,6 @@ static/debug_toolbar/
 static/mptt/
 static/rest_framework/
 static/drf-yasg
-cms/local_settings.py
 deploy/docker/local_settings.py
 yt.readme.md
 # Node.js dependencies (covers all node_modules directories, including frontend-tools)
@@ -37,3 +36,9 @@ frontend-tools/chapters-editor/client/public/videos/sample-video.mp3
 static/chapters_editor/videos/sample-video.mp3
 static/video_editor/videos/sample-video.mp3
 templates/todo-MS4.md
+static/*.png
+static/video_js/*
+static/video_editor/*
+static/chapters_editor/*
+static/css/profile-*.css
+static/js/media.js.LICENSE.txt

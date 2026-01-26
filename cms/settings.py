@@ -179,6 +179,15 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC_URL = "/static/"  # where js/css files are stored on the filesystem
 MEDIA_URL = "/media/"  # URL where static files are served from the server
 STATIC_ROOT = BASE_DIR + "/static/"
+
+# where uploaded + encoded media are stored
+MEDIA_ROOT = BASE_DIR + "/media_files/"
+
+STATICFILES_DIRS = [
+    BASE_DIR + "/frontend/dist/static",
+    BASE_DIR + "/cms/static",
+]
+
 # where uploaded + encoded media are stored
 MEDIA_ROOT = BASE_DIR + "/media_files/"
 
@@ -426,6 +435,7 @@ LOGGING = {
             "filters": ["request_info"],
         },
     },
+
     "loggers": {
         # Django framework errors (keep as is)
         "django": {
@@ -620,6 +630,7 @@ ALLOW_CUSTOM_MEDIA_URLS = False
 
 ALLOW_MEDIA_REPLACEMENT = False
 
+# Whether to allow anonymous users to list all users
 ALLOW_ANONYMOUS_USER_LISTING = True
 
 # Who can see the members page
