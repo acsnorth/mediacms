@@ -295,6 +295,217 @@ function PlaylistActions(props) {
   ) : null;
 }
 
+/**
+ * Very simple username typeahead for sharing.
+ *
+ * NOTE: This assumes /api/v1/manage_users?search=<query>
+ * returns a JSON payload with either:
+ *   { results: [{ username: "foo" }, ...] }  OR  [{ username: "foo" }, ...]
+ * If your API is shaped differently, just tweak the mapping in fetchSuggestions().
+ */
+function PlaylistSharing({ readers, editors, playlistId, loggedinUserPlaylist }) {
+  // Only the playlist owner should see/manage sharing
+  if (!loggedinUserPlaylist) {
+    return null;
+  }
+
+  const [newReader, setNewReader] = useState('');
+  const [newEditor, setNewEditor] = useState('');
+  const [readerSuggestions, setReaderSuggestions] = useState([]);
+  const [editorSuggestions, setEditorSuggestions] = useState([]);
+
+  function fetchSuggestions(query, mode) {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      if (mode === 'reader') {
+        setReaderSuggestions([]);
+      } else {
+        setEditorSuggestions([]);
+      }
+      return;
+    }
+
+    const url =
+      '/api/v1/manage_users?search=' + encodeURIComponent(trimmed);
+
+    fetch(url, { credentials: 'same-origin' })
+      .then((res) => res.json())
+      .then((data) => {
+        let users = [];
+
+        if (Array.isArray(data)) {
+          users = data;
+        } else if (Array.isArray(data.results)) {
+          users = data.results;
+        }
+
+        const usernames = users
+          .map((u) => u.username)
+          .filter(Boolean);
+
+        if (mode === 'reader') {
+          setReaderSuggestions(usernames);
+        } else {
+          setEditorSuggestions(usernames);
+        }
+      })
+      .catch(() => {
+        if (mode === 'reader') {
+          setReaderSuggestions([]);
+        } else {
+          setEditorSuggestions([]);
+        }
+      });
+  }
+
+  function handleAdd(mode) {
+    const value = (mode === 'editor' ? newEditor : newReader).trim();
+    if (!value) return;
+
+    PlaylistPageActions.addSharedUser(playlistId, value, mode);
+
+    if (mode === 'editor') {
+      setNewEditor('');
+      setEditorSuggestions([]);
+    } else {
+      setNewReader('');
+      setReaderSuggestions([]);
+    }
+  }
+
+  function handleRemove(mode, username) {
+    PlaylistPageActions.removeSharedUser(playlistId, username, mode);
+  }
+
+  function handleSelectSuggestion(mode, username) {
+    if (mode === 'reader') {
+      setNewReader(username);
+      setReaderSuggestions([]);
+    } else {
+      setNewEditor(username);
+      setEditorSuggestions([]);
+    }
+  }
+
+  return (
+    <div className="playlist-sharing">
+      <h3>Sharing</h3>
+
+      <div className="sharing-section">
+        <h4>Can view</h4>
+        <ul>
+          {(!readers || readers.length === 0) && (
+            <li>(no additional viewers)</li>
+          )}
+          {readers &&
+            readers.map((username) => (
+              <li key={username}>
+                {username}{' '}
+                <button
+                  type="button"
+                  className="button-link"
+                  onClick={() => handleRemove('reader', username)}
+                >
+                  remove
+                </button>
+              </li>
+            ))}
+        </ul>
+        <div className="sharing-add">
+          <input
+            type="text"
+            placeholder="Add viewer by username"
+            value={newReader}
+            onChange={(e) => {
+              const value = e.target.value;
+              setNewReader(value);
+              fetchSuggestions(value, 'reader');
+            }}
+          />
+          <button
+            type="button"
+            className="button-link"
+            onClick={() => handleAdd('reader')}
+          >
+            Add
+          </button>
+        </div>
+        {readerSuggestions.length > 0 && (
+          <ul className="sharing-suggestions">
+            {readerSuggestions.map((u) => (
+              <li key={u}>
+                <button
+                  type="button"
+                  className="button-link"
+                  onClick={() => handleSelectSuggestion('reader', u)}
+                >
+                  {u}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="sharing-section">
+        <h4>Can edit</h4>
+        <ul>
+          {(!editors || editors.length === 0) && (
+            <li>(no additional editors)</li>
+          )}
+          {editors &&
+            editors.map((username) => (
+              <li key={username}>
+                {username}{' '}
+                <button
+                  type="button"
+                  className="button-link"
+                  onClick={() => handleRemove('editor', username)}
+                >
+                  remove
+                </button>
+              </li>
+            ))}
+        </ul>
+        <div className="sharing-add">
+          <input
+            type="text"
+            placeholder="Add editor by username"
+            value={newEditor}
+            onChange={(e) => {
+              const value = e.target.value;
+              setNewEditor(value);
+              fetchSuggestions(value, 'editor');
+            }}
+          />
+          <button
+            type="button"
+            className="button-link"
+            onClick={() => handleAdd('editor')}
+          >
+            Add
+          </button>
+        </div>
+        {editorSuggestions.length > 0 && (
+          <ul className="sharing-suggestions">
+            {editorSuggestions.map((u) => (
+              <li key={u}>
+                <button
+                  type="button"
+                  className="button-link"
+                  onClick={() => handleSelectSuggestion('editor', u)}
+                >
+                  {u}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PlaylistAuthor(props) {
   return (
     <div className="playlist-author">
@@ -334,6 +545,8 @@ export class PlaylistPage extends Page {
       loggedinUserPlaylist: PlaylistPageStore.get('logged-in-user-playlist'),
       title: PlaylistPageStore.get('title'),
       description: PlaylistPageStore.get('description'),
+      sharedReaders: PlaylistPageStore.get('shared_readers'),
+      sharedEditors: PlaylistPageStore.get('shared_editors'),
     };
 
     this.onLoadPlaylistData = this.onLoadPlaylistData.bind(this);
@@ -357,6 +570,8 @@ export class PlaylistPage extends Page {
       thumb: PlaylistPageStore.get('thumb'),
       title: PlaylistPageStore.get('title'),
       description: PlaylistPageStore.get('description'),
+      sharedReaders: PlaylistPageStore.get('shared_readers'),
+      sharedEditors: PlaylistPageStore.get('shared_editors'),
     });
   }
 
@@ -367,7 +582,18 @@ export class PlaylistPage extends Page {
       description: PlaylistPageStore.get('description'),
       media: PlaylistPageStore.get('playlist-media'),
       savedPlaylist: PlaylistPageStore.get('saved-playlist'),
-      loggedinUserPlaylist: PlaylistPageStore.get('logged-in-user-playlist'),
+      loggedinUserPlaylist: PlaylistPageStore.get(
+        'logged-in-user-playlist'
+      ),
+      sharedReaders: PlaylistPageStore.get('shared_readers'),
+      sharedEditors: PlaylistPageStore.get('shared_editors'),
+    });
+  }
+
+  onPlaylistSharingUpdated() {
+    this.setState({
+      sharedReaders: PlaylistPageStore.get('shared_readers'),
+      sharedEditors: PlaylistPageStore.get('shared_editors'),
     });
   }
 
@@ -430,7 +656,18 @@ export class PlaylistPage extends Page {
           savedPlaylist={this.state.savedPlaylist}
         />
 
-        {this.state.description ? <div className="playlist-description">{this.state.description}</div> : null}
+        {this.state.description ? (
+          <div className="playlist-description">
+            {this.state.description}
+          </div>
+        ) : null}
+
+        <PlaylistSharing
+          readers={this.state.sharedReaders}
+          editors={this.state.sharedEditors}
+          playlistId={playlistId}
+          loggedinUserPlaylist={this.state.loggedinUserPlaylist}
+        />
 
         <PlaylistAuthor
           name={PlaylistPageStore.get('author-name')}
@@ -449,3 +686,4 @@ export class PlaylistPage extends Page {
     ];
   }
 }
+
